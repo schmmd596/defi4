@@ -1,0 +1,54 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:7
+    container_name: bacprep-mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    environment:
+      MONGO_INITDB_DATABASE: bacprep
+    networks:
+      - bacprep-network
+
+  backend:
+    build: ./backend
+    container_name: bacprep-backend
+    ports:
+      - "5001:5001"
+    volumes:
+      - ./backend/uploads:/app/uploads
+    depends_on:
+      - mongodb
+    environment:
+      - NODE_ENV=production
+      - PORT=5001
+      - MONGO_URI=mongodb://mongodb:27017/bacprep
+      - JWT_SECRET=${JWT_SECRET:-bacprep_s3c_secret_key_2025}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - GROQ_API_KEY=${GROQ_API_KEY}
+    networks:
+      - bacprep-network
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: bacprep-frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:5001/api
+    networks:
+      - bacprep-network
+    restart: unless-stopped
+
+volumes:
+  mongo-data:
+
+networks:
+  bacprep-network:
+    driver: bridge

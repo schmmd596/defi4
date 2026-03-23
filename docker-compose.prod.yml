@@ -1,0 +1,53 @@
+services:
+  mongodb:
+    image: mongo:7
+    container_name: bacprep-mongodb
+    volumes:
+      - mongo-data:/data/db
+    environment:
+      MONGO_INITDB_DATABASE: bacprep
+    networks:
+      - bacprep-network
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    container_name: bacprep-backend
+    ports:
+      - "5008:5001"
+    volumes:
+      - ./backend/uploads:/app/uploads
+    depends_on:
+      - mongodb
+    environment:
+      - NODE_ENV=production
+      - PORT=5001
+      - MONGO_URI=mongodb://mongodb:27017/bacprep
+      - JWT_SECRET=${JWT_SECRET:-bacprep_s3c_secret_key_2025}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - GROQ_API_KEY=${GROQ_API_KEY}
+      - CORS_ORIGIN=https://bacprep.duckdns.org
+    networks:
+      - bacprep-network
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        - NEXT_PUBLIC_API_URL=https://bacprepback.duckdns.org/api
+    container_name: bacprep-frontend
+    ports:
+      - "3008:3000"
+    depends_on:
+      - backend
+    networks:
+      - bacprep-network
+    restart: unless-stopped
+
+volumes:
+  mongo-data:
+
+networks:
+  bacprep-network:
+    driver: bridge
